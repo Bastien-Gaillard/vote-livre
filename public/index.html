@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vote des couvertures</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: chaleureux, familial, un album qu'on feuillette ensemble
+   IDEA: une table d'atelier où l'on pose des pastilles sur les épreuves de couverture
+   PICTURE: la grille des couvertures elle-même, avec cœurs et étoile du favori
+   COLOUR: papier blanc cassé, encre brun-noir, une étoile ambre, un cœur framboise
+   TYPE: Fraunces pour les titres, Figtree pour le reste. LAYOUT: onglets pays, classement en tête, séries en dessous */
+:root{color-scheme:light dark;--bg:light-dark(#FBF8F2,#17140F);--card:light-dark(#FFFFFF,#221E18);--ink:light-dark(#231C14,#F1EADF);--mute:light-dark(#6E6457,#B3A894);--line:light-dark(#E6DED0,#3A332A);--heart:#D63C6B;--star:#E0A100;--chip:light-dark(#F1EBDF,#2C2720)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;font-weight:600;line-height:1.08;text-wrap:balance;margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--star);outline-offset:2px}
+.band{padding:clamp(20px,3.5vw,48px) max(4vw,16px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:grid;gap:10px;padding-bottom:8px}
+header h1{font-size:clamp(32px,4.6vw,50px)}
+header p{margin:0;color:var(--mute);max-width:62ch}
+#status{font-size:14px;color:var(--mute)}
+#status b{color:var(--ink);font-weight:600}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:6px;overflow-x:auto;padding:10px max(4vw,16px)}
+nav button{flex:none;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:10px 18px;min-height:44px;font-weight:600}
+nav button[aria-current=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+nav .n{font-weight:400;opacity:.7;margin-left:6px;font-size:14px}
+</style>
+<div class="band" style="padding-bottom:12px">
+<header>
+<h1>Quelle couverture pour chaque carnet ?</h1>
+<p>Touche le cœur sur toutes les couvertures qui te plaisent, puis l'étoile sur ta préférée de chaque pays (une seule par pays). Clique sur une image pour la voir en grand. Le trait pointillé marque la pliure : à gauche la 1re de couverture (le devant du carnet), à droite la 4e (le dos).</p>
+<div id="status">Chargement des votes…</div>
+</header>
+</div>
+<nav id="tabs" aria-label="Pays"></nav>
+
+<style>
+.top{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin-bottom:8px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.box h2{font-size:22px;margin-bottom:10px}
+.rank{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.rank li{display:grid;grid-template-columns:88px 1fr auto;gap:12px;align-items:center}
+.rank .mini{width:88px;aspect-ratio:1123/794;border-radius:6px;overflow:hidden;background:var(--chip);border:1px solid var(--line);padding:0}
+.rank .mini img,.rank .mini span{display:block}
+.rank .lbl{font-size:14px;line-height:1.3}
+.rank .sc{font-size:14px;white-space:nowrap;color:var(--mute)}
+.rank .sc b{color:var(--ink)}
+.empty{color:var(--mute);font-size:15px;margin:0}
+.who{font-size:14px;display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.who li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed var(--line);padding-bottom:6px}
+.mini-frame{width:1123px;height:794px;border:0;transform-origin:0 0;pointer-events:none;transform:scale(calc(88/1123))}
+</style>
+<section class="band" style="padding-top:22px;padding-bottom:6px">
+<div class="top">
+<div class="box"><h2 id="rankTitle">Le classement</h2><ol class="rank" id="rank"></ol></div>
+<div class="box"><h2>Mes choix</h2><label for="nm" style="display:block;font-size:14px;color:var(--mute);margin-bottom:4px">Ton prénom (pour que Bertrand sache qui a voté)</label><input id="nm" maxlength="40" autocomplete="given-name" style="font:inherit;font-size:16px;width:100%;max-width:320px;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);margin-bottom:12px"><div id="mine"></div><div id="owner"><h3 style="font-size:18px;margin:16px 0 8px">Qui a voté quoi</h3><ul class="who" id="who"></ul></div></div>
+</div>
+</section>
+
+<style>
+.ser{margin-top:26px}
+.ser h2{font-size:clamp(20px,2.4vw,26px);margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.card.fav{border-color:var(--star);box-shadow:0 0 0 2px var(--star)}
+.thumb{display:block;width:100%;aspect-ratio:1123/794;overflow:hidden;position:relative;border:0;padding:0;background:var(--chip)}
+.thumb iframe{position:absolute;left:0;top:0;width:1123px;height:794px;border:0;transform-origin:0 0;transform:scale(var(--s,.23));pointer-events:none}
+.bar{display:flex;align-items:center;gap:6px;padding:6px 8px 8px 12px}
+.bar .t{flex:1;font-size:14px;line-height:1.3;color:var(--mute)}
+.ic{border:0;background:none;width:44px;height:44px;border-radius:10px;display:grid;place-items:center;position:relative}
+.ic:hover{background:var(--chip)}
+.ic svg{width:24px;height:24px}
+.ic .c{position:absolute;right:2px;bottom:2px;font-size:11px;font-weight:600;color:var(--mute)}
+.like svg path{fill:none;stroke:var(--mute);stroke-width:2}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.heads{position:sticky;top:64px;z-index:4;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;background:var(--bg);padding:10px 0;font-family:Fraunces,Georgia,serif;font-weight:600;font-size:18px;border-bottom:1px solid var(--line)}
+.g4 .bar .t{display:none}
+@media(max-width:700px){.g4,.heads{grid-template-columns:repeat(2,minmax(0,1fr))}.g4 .card{grid-column:auto!important}.heads{display:none}}
+.like[aria-pressed=true] svg path{fill:var(--heart);stroke:var(--heart)}
+.star svg path{fill:none;stroke:var(--mute);stroke-width:2;stroke-linejoin:round}
+.star[aria-pressed=true] svg path{fill:var(--star);stroke:var(--star)}
+.like:active svg,.star:active svg{transform:scale(1.2)}
+</style>
+<main class="band" style="padding-top:0" id="list"></main>
+
+<style>
+#lb{border:0;padding:0;background:transparent;max-width:96vw;max-height:94vh}
+#lb::backdrop{background:rgba(20,16,10,.82)}
+#lb .wrap{position:relative;overflow:hidden;border-radius:10px}
+#lb iframe{width:1123px;height:794px;border:0;transform-origin:0 0;display:block}
+#lb .close{position:absolute;top:10px;right:10px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:22px}
+#lb .acts{display:flex;gap:10px;justify-content:center;margin-top:10px}
+#lb .acts button{background:#fff;color:#231C14;border:0;border-radius:999px;padding:10px 18px;min-height:44px;font-weight:600}
+footer{color:var(--mute);font-size:14px}
+</style>
+<dialog id="lb" aria-label="Couverture en grand"><div class="wrap" id="lbw"><iframe id="lbf" title="Couverture en grand"></iframe><button class="close" id="lbx" aria-label="Fermer">×</button></div><div class="acts"><button id="lbl">♡ J'aime</button><button id="lbs">☆ Mon favori</button></div></dialog>
+<footer class="band" id="foot">Les votes sont enregistrés sur ce site avec ton prénom, et tout le monde voit le classement.</footer>
+
+<script id="data" type="application/json">[{"id": "CouvNZ", "c": "NZ", "s": "Premières propositions", "t": "Nouvelle-Zélande — kiwi soleil"}, {"id": "CouvJaponSakura", "c": "JP", "s": "Japon — autres propositions", "t": "Japon — sakura"}, {"id": "CouvJaponTorii", "c": "JP", "s": "Japon — autres propositions", "t": "Japon — torii rouge"}, {"id": "CouvJaponNuit", "c": "JP", "s": "Japon — autres propositions", "t": "Japon — lanterne de nuit"}, {"id": "Piece-t9zt", "c": "JP", "s": "Japon — autres propositions", "t": "Box"}, {"id": "CouvCoreeTemple", "c": "KR", "s": "Corée — autres propositions", "t": "Corée — temple (dancheong)"}, {"id": "CouvCoreeTaegeuk", "c": "KR", "s": "Corée — autres propositions", "t": "Corée — taegeuk"}, {"id": "CouvPhilippinesSoleil", "c": "PH", "s": "Philippines — autres propositions", "t": "Philippines — soleil du drapeau"}, {"id": "CouvPhilippinesBangka", "c": "PH", "s": "Philippines — autres propositions", "t": "Philippines — bangka"}, {"id": "CouvPHMangue", "c": "PH", "s": "Philippines — nouvelles pistes", "t": "Philippines — mangue"}, {"id": "CouvPHTarsier", "c": "PH", "s": "Philippines — nouvelles pistes", "t": "Philippines — tarsier de Bohol"}, {"id": "CouvPHRequin", "c": "PH", "s": "Philippines — nouvelles pistes", "t": "Philippines — requin-baleine"}, {"id": "CouvPHTortue", "c": "PH", "s": "Philippines — nouvelles pistes", "t": "Philippines — tortue de mer"}, {"id": "CouvPHSardines", "c": "PH", "s": "Philippines — nouvelles pistes", "t": "Philippines — banc de sardines"}, {"id": "CouvPHCebu", "c": "PH", "s": "Philippines — nouvelles pistes", "t": "Philippines — requin-baleine (Cebu)"}, {"id": "CouvFleurNZ", "c": "NZ", "s": "Série fleurs — une fleur emblème par pays", "t": "Fleurs — Nouvelle-Zélande (pōhutukawa)"}, {"id": "CouvFleurCoree", "c": "KR", "s": "Série fleurs — une fleur emblème par pays", "t": "Fleurs — Corée (mugunghwa)"}, {"id": "CouvFleurJapon", "c": "JP", "s": "Série fleurs — une fleur emblème par pays", "t": "Fleurs — Japon (sakura)"}, {"id": "CouvFleurPH", "c": "PH", "s": "Série fleurs — une fleur emblème par pays", "t": "Fleurs — Philippines (sampaguita)"}, {"id": "CouvAnimauxNZ", "c": "NZ", "s": "Série animaux — un animal emblème par pays", "t": "Animaux — Nouvelle-Zélande (kiwi)"}, {"id": "CouvAnimauxKR", "c": "KR", "s": "Série animaux — un animal emblème par pays", "t": "Animaux — Corée (tigre)"}, {"id": "CouvAnimauxJP", "c": "JP", "s": "Série animaux — un animal emblème par pays", "t": "Animaux — Japon (grue)"}, {"id": "CouvAnimauxPH", "c": "PH", "s": "Série animaux — un animal emblème par pays", "t": "Animaux — Philippines (tarsier)"}, {"id": "CouvMotifsNZ", "c": "NZ", "s": "Série motifs traditionnels", "t": "Motifs — Nouvelle-Zélande (kōwhaiwhai)"}, {"id": "CouvMotifsKR", "c": "KR", "s": "Série motifs traditionnels", "t": "Motifs — Corée (bojagi)"}, {"id": "CouvMotifsJP", "c": "JP", "s": "Série motifs traditionnels", "t": "Motifs — Japon (seigaiha)"}, {"id": "CouvMotifsPH", "c": "PH", "s": "Série motifs traditionnels", "t": "Motifs — Philippines (inabel)"}, {"id": "CouvTimbresNZ", "c": "NZ", "s": "Série timbres-poste", "t": "Timbres — Nouvelle-Zélande (timbre)"}, {"id": "CouvTimbresKR", "c": "KR", "s": "Série timbres-poste", "t": "Timbres — Corée (timbre)"}, {"id": "CouvTimbresJP", "c": "JP", "s": "Série timbres-poste", "t": "Timbres — Japon (timbre)"}, {"id": "CouvTimbresPH", "c": "PH", "s": "Série timbres-poste", "t": "Timbres — Philippines (timbre)"}, {"id": "CouvCuisineNZ", "c": "NZ", "s": "Série street food", "t": "Cuisine — Nouvelle-Zélande (fish & chips)"}, {"id": "CouvCuisineKR", "c": "KR", "s": "Série street food", "t": "Cuisine — Corée (tteokbokki)"}, {"id": "CouvCuisineJP", "c": "JP", "s": "Série street food", "t": "Cuisine — Japon (ramen)"}, {"id": "CouvCuisinePH", "c": "PH", "s": "Série street food", "t": "Cuisine — Philippines (halo-halo)"}, {"id": "Pale1_NZ", "c": "NZ", "s": "Pâle 1 — teinte douce par pays", "t": "Nouvelle-Zélande — vert sauge"}, {"id": "Pale1_KR", "c": "KR", "s": "Pâle 1 — teinte douce par pays", "t": "Corée — lavande"}, {"id": "Pale1_JP", "c": "JP", "s": "Pâle 1 — teinte douce par pays", "t": "Japon — rose pâle"}, {"id": "Pale1_PH", "c": "PH", "s": "Pâle 1 — teinte douce par pays", "t": "Philippines — pêche"}, {"id": "Pale2_NZ", "c": "NZ", "s": "Pâle 2 — autres teintes", "t": "Nouvelle-Zélande — bleu glacier"}, {"id": "Pale2_KR", "c": "KR", "s": "Pâle 2 — autres teintes", "t": "Corée — céladon"}, {"id": "Pale2_JP", "c": "JP", "s": "Pâle 2 — autres teintes", "t": "Japon — rose poudré"}, {"id": "Pale2_PH", "c": "PH", "s": "Pâle 2 — autres teintes", "t": "Philippines — jaune paille"}, {"id": "Pale3_NZ", "c": "NZ", "s": "Pâle 3 — presque blanc, titre en couleur", "t": "Nouvelle-Zélande — vert"}, {"id": "Pale3_KR", "c": "KR", "s": "Pâle 3 — presque blanc, titre en couleur", "t": "Corée — lavande"}, {"id": "Pale3_JP", "c": "JP", "s": "Pâle 3 — presque blanc, titre en couleur", "t": "Japon — rose"}, {"id": "Pale3_PH", "c": "PH", "s": "Pâle 3 — presque blanc, titre en couleur", "t": "Philippines — pêche"}, {"id": "CouvFormeNZ", "c": "NZ", "s": "Série formes des pays — version simple", "t": "Formes — Nouvelle-Zélande"}, {"id": "CouvFormeKR", "c": "KR", "s": "Série formes des pays — version simple", "t": "Formes — Corée"}, {"id": "CouvFormeJP", "c": "JP", "s": "Série formes des pays — version simple", "t": "Formes — Japon"}, {"id": "CouvFormePH", "c": "PH", "s": "Série formes des pays — version simple", "t": "Formes — Philippines"}, {"id": "F_Vif_NZ", "c": "NZ", "s": "Formes — Flashy — couleurs vives", "t": "Formes flashy — Nouvelle-Zélande"}, {"id": "F_Vif_KR", "c": "KR", "s": "Formes — Flashy — couleurs vives", "t": "Formes flashy — Corée"}, {"id": "F_Vif_JP", "c": "JP", "s": "Formes — Flashy — couleurs vives", "t": "Formes flashy — Japon"}, {"id": "F_Vif_PH", "c": "PH", "s": "Formes — Flashy — couleurs vives", "t": "Formes flashy — Philippines"}, {"id": "F_Pop_NZ", "c": "NZ", "s": "Formes — Pop — deux couleurs qui claquent", "t": "Formes pop — Nouvelle-Zélande"}, {"id": "F_Pop_KR", "c": "KR", "s": "Formes — Pop — deux couleurs qui claquent", "t": "Formes pop — Corée"}, {"id": "F_Pop_JP", "c": "JP", "s": "Formes — Pop — deux couleurs qui claquent", "t": "Formes pop — Japon"}, {"id": "F_Pop_PH", "c": "PH", "s": "Formes — Pop — deux couleurs qui claquent", "t": "Formes pop — Philippines"}, {"id": "F_Naturel_NZ", "c": "NZ", "s": "Formes — Normal — tons naturels", "t": "Formes normal — Nouvelle-Zélande"}, {"id": "F_Naturel_KR", "c": "KR", "s": "Formes — Normal — tons naturels", "t": "Formes normal — Corée"}, {"id": "F_Naturel_JP", "c": "JP", "s": "Formes — Normal — tons naturels", "t": "Formes normal — Japon"}, {"id": "F_Naturel_PH", "c": "PH", "s": "Formes — Normal — tons naturels", "t": "Formes normal — Philippines"}, {"id": "F_Pastel2_NZ", "c": "NZ", "s": "Formes — Pâle — silhouette blanche", "t": "Formes pâle — Nouvelle-Zélande"}, {"id": "F_Pastel2_KR", "c": "KR", "s": "Formes — Pâle — silhouette blanche", "t": "Formes pâle — Corée"}, {"id": "F_Pastel2_JP", "c": "JP", "s": "Formes — Pâle — silhouette blanche", "t": "Formes pâle — Japon"}, {"id": "F_Pastel2_PH", "c": "PH", "s": "Formes — Pâle — silhouette blanche", "t": "Formes pâle — Philippines"}, {"id": "F_Nuit_NZ", "c": "NZ", "s": "Formes — Nuit — fond sombre, silhouette dorée", "t": "Formes nuit — Nouvelle-Zélande"}, {"id": "F_Nuit_KR", "c": "KR", "s": "Formes — Nuit — fond sombre, silhouette dorée", "t": "Formes nuit — Corée"}, {"id": "F_Nuit_JP", "c": "JP", "s": "Formes — Nuit — fond sombre, silhouette dorée", "t": "Formes nuit — Japon"}, {"id": "F_Nuit_PH", "c": "PH", "s": "Formes — Nuit — fond sombre, silhouette dorée", "t": "Formes nuit — Philippines"}, {"id": "F_Drapeau_NZ", "c": "NZ", "s": "Formes — Couleurs du drapeau", "t": "Formes couleurs du drapeau — Nouvelle-Zélande"}, {"id": "F_Drapeau_KR", "c": "KR", "s": "Formes — Couleurs du drapeau", "t": "Formes couleurs du drapeau — Corée"}, {"id": "F_Drapeau_JP", "c": "JP", "s": "Formes — Couleurs du drapeau", "t": "Formes couleurs du drapeau — Japon"}, {"id": "F_Drapeau_PH", "c": "PH", "s": "Formes — Couleurs du drapeau", "t": "Formes couleurs du drapeau — Philippines"}, {"id": "F_NB_NZ", "c": "NZ", "s": "Formes — Noir et blanc", "t": "Formes noir et blanc — Nouvelle-Zélande"}, {"id": "F_NB_KR", "c": "KR", "s": "Formes — Noir et blanc", "t": "Formes noir et blanc — Corée"}, {"id": "F_NB_JP", "c": "JP", "s": "Formes — Noir et blanc", "t": "Formes noir et blanc — Japon"}, {"id": "F_NB_PH", "c": "PH", "s": "Formes — Noir et blanc", "t": "Formes noir et blanc — Philippines"}, {"id": "F_Kraft_NZ", "c": "NZ", "s": "Formes — Kraft — papier et terre cuite", "t": "Formes kraft — Nouvelle-Zélande"}, {"id": "F_Kraft_KR", "c": "KR", "s": "Formes — Kraft — papier et terre cuite", "t": "Formes kraft — Corée"}, {"id": "F_Kraft_JP", "c": "JP", "s": "Formes — Kraft — papier et terre cuite", "t": "Formes kraft — Japon"}, {"id": "F_Kraft_PH", "c": "PH", "s": "Formes — Kraft — papier et terre cuite", "t": "Formes kraft — Philippines"}, {"id": "F_Contour_NZ", "c": "NZ", "s": "Formes — Contour seulement — trait fin", "t": "Formes contour seulement — Nouvelle-Zélande"}, {"id": "F_Contour_KR", "c": "KR", "s": "Formes — Contour seulement — trait fin", "t": "Formes contour seulement — Corée"}, {"id": "F_Contour_JP", "c": "JP", "s": "Formes — Contour seulement — trait fin", "t": "Formes contour seulement — Japon"}, {"id": "F_Contour_PH", "c": "PH", "s": "Formes — Contour seulement — trait fin", "t": "Formes contour seulement — Philippines"}, {"id": "F_Geante_NZ", "c": "NZ", "s": "Formes — Silhouette géante derrière le titre", "t": "Formes silhouette géante derrière le titre — Nouvelle-Zélande"}, {"id": "F_Geante_KR", "c": "KR", "s": "Formes — Silhouette géante derrière le titre", "t": "Formes silhouette géante derrière le titre — Corée"}, {"id": "F_Geante_JP", "c": "JP", "s": "Formes — Silhouette géante derrière le titre", "t": "Formes silhouette géante derrière le titre — Japon"}, {"id": "F_Geante_PH", "c": "PH", "s": "Formes — Silhouette géante derrière le titre", "t": "Formes silhouette géante derrière le titre — Philippines"}, {"id": "F_Rond_NZ", "c": "NZ", "s": "Formes — Silhouette dans un rond", "t": "Formes silhouette dans un rond — Nouvelle-Zélande"}, {"id": "F_Rond_KR", "c": "KR", "s": "Formes — Silhouette dans un rond", "t": "Formes silhouette dans un rond — Corée"}, {"id": "F_Rond_JP", "c": "JP", "s": "Formes — Silhouette dans un rond", "t": "Formes silhouette dans un rond — Japon"}, {"id": "F_Rond_PH", "c": "PH", "s": "Formes — Silhouette dans un rond", "t": "Formes silhouette dans un rond — Philippines"}, {"id": "F_Degrade_NZ", "c": "NZ", "s": "Formes — Dégradé doux", "t": "Formes dégradé doux — Nouvelle-Zélande"}, {"id": "F_Degrade_KR", "c": "KR", "s": "Formes — Dégradé doux", "t": "Formes dégradé doux — Corée"}, {"id": "F_Degrade_JP", "c": "JP", "s": "Formes — Dégradé doux", "t": "Formes dégradé doux — Japon"}, {"id": "F_Degrade_PH", "c": "PH", "s": "Formes — Dégradé doux", "t": "Formes dégradé doux — Philippines"}, {"id": "I_EmbPale_NZ", "c": "NZ", "s": "Emblèmes — pâle", "t": "Emblèmes — pâle — Nouvelle-Zélande"}, {"id": "I_EmbPale_KR", "c": "KR", "s": "Emblèmes — pâle", "t": "Emblèmes — pâle — Corée"}, {"id": "I_EmbPale_JP", "c": "JP", "s": "Emblèmes — pâle", "t": "Emblèmes — pâle — Japon"}, {"id": "I_EmbPale_PH", "c": "PH", "s": "Emblèmes — pâle", "t": "Emblèmes — pâle — Philippines"}, {"id": "I_EmbVif_NZ", "c": "NZ", "s": "Emblèmes — vif", "t": "Emblèmes — vif — Nouvelle-Zélande"}, {"id": "I_EmbVif_KR", "c": "KR", "s": "Emblèmes — vif", "t": "Emblèmes — vif — Corée"}, {"id": "I_EmbVif_JP", "c": "JP", "s": "Emblèmes — vif", "t": "Emblèmes — vif — Japon"}, {"id": "I_EmbVif_PH", "c": "PH", "s": "Emblèmes — vif", "t": "Emblèmes — vif — Philippines"}, {"id": "I_EmbNuit_NZ", "c": "NZ", "s": "Emblèmes — nuit", "t": "Emblèmes — nuit — Nouvelle-Zélande"}, {"id": "I_EmbNuit_KR", "c": "KR", "s": "Emblèmes — nuit", "t": "Emblèmes — nuit — Corée"}, {"id": "I_EmbNuit_JP", "c": "JP", "s": "Emblèmes — nuit", "t": "Emblèmes — nuit — Japon"}, {"id": "I_EmbNuit_PH", "c": "PH", "s": "Emblèmes — nuit", "t": "Emblèmes — nuit — Philippines"}, {"id": "I_EmbKraft_NZ", "c": "NZ", "s": "Emblèmes — kraft", "t": "Emblèmes — kraft — Nouvelle-Zélande"}, {"id": "I_EmbKraft_KR", "c": "KR", "s": "Emblèmes — kraft", "t": "Emblèmes — kraft — Corée"}, {"id": "I_EmbKraft_JP", "c": "JP", "s": "Emblèmes — kraft", "t": "Emblèmes — kraft — Japon"}, {"id": "I_EmbKraft_PH", "c": "PH", "s": "Emblèmes — kraft", "t": "Emblèmes — kraft — Philippines"}, {"id": "I_FormeEmb_NZ", "c": "NZ", "s": "Forme du pays + emblème", "t": "Forme du pays + emblème — Nouvelle-Zélande"}, {"id": "I_FormeEmb_KR", "c": "KR", "s": "Forme du pays + emblème", "t": "Forme du pays + emblème — Corée"}, {"id": "I_FormeEmb_JP", "c": "JP", "s": "Forme du pays + emblème", "t": "Forme du pays + emblème — Japon"}, {"id": "I_FormeEmb_PH", "c": "PH", "s": "Forme du pays + emblème", "t": "Forme du pays + emblème — Philippines"}, {"id": "I_FormeEtapes_NZ", "c": "NZ", "s": "Forme du pays + étapes du voyage", "t": "Forme du pays + étapes du voyage — Nouvelle-Zélande"}, {"id": "I_FormeEtapes_KR", "c": "KR", "s": "Forme du pays + étapes du voyage", "t": "Forme du pays + étapes du voyage — Corée"}, {"id": "I_FormeEtapes_JP", "c": "JP", "s": "Forme du pays + étapes du voyage", "t": "Forme du pays + étapes du voyage — Japon"}, {"id": "I_FormeEtapes_PH", "c": "PH", "s": "Forme du pays + étapes du voyage", "t": "Forme du pays + étapes du voyage — Philippines"}, {"id": "I_PaysPale_NZ", "c": "NZ", "s": "Paysages dessinés — pâle", "t": "Paysages dessinés — pâle — Nouvelle-Zélande"}, {"id": "I_PaysPale_KR", "c": "KR", "s": "Paysages dessinés — pâle", "t": "Paysages dessinés — pâle — Corée"}, {"id": "I_PaysPale_JP", "c": "JP", "s": "Paysages dessinés — pâle", "t": "Paysages dessinés — pâle — Japon"}, {"id": "I_PaysPale_PH", "c": "PH", "s": "Paysages dessinés — pâle", "t": "Paysages dessinés — pâle — Philippines"}, {"id": "I_PaysVif_NZ", "c": "NZ", "s": "Paysages dessinés — vif", "t": "Paysages dessinés — vif — Nouvelle-Zélande"}, {"id": "I_PaysVif_KR", "c": "KR", "s": "Paysages dessinés — vif", "t": "Paysages dessinés — vif — Corée"}, {"id": "I_PaysVif_JP", "c": "JP", "s": "Paysages dessinés — vif", "t": "Paysages dessinés — vif — Japon"}, {"id": "I_PaysVif_PH", "c": "PH", "s": "Paysages dessinés — vif", "t": "Paysages dessinés — vif — Philippines"}, {"id": "I_PaysSoir_NZ", "c": "NZ", "s": "Paysages dessinés — coucher de soleil", "t": "Paysages dessinés — coucher de soleil — Nouvelle-Zélande"}, {"id": "I_PaysSoir_KR", "c": "KR", "s": "Paysages dessinés — coucher de soleil", "t": "Paysages dessinés — coucher de soleil — Corée"}, {"id": "I_PaysSoir_JP", "c": "JP", "s": "Paysages dessinés — coucher de soleil", "t": "Paysages dessinés — coucher de soleil — Japon"}, {"id": "I_PaysSoir_PH", "c": "PH", "s": "Paysages dessinés — coucher de soleil", "t": "Paysages dessinés — coucher de soleil — Philippines"}, {"id": "I_Photo1_NZ", "c": "NZ", "s": "Photo — tirage avec bord blanc, fond pâle", "t": "Photo — tirage avec bord blanc, fond pâle — Nouvelle-Zélande"}, {"id": "I_Photo1_KR", "c": "KR", "s": "Photo — tirage avec bord blanc, fond pâle", "t": "Photo — tirage avec bord blanc, fond pâle — Corée"}, {"id": "I_Photo1_JP", "c": "JP", "s": "Photo — tirage avec bord blanc, fond pâle", "t": "Photo — tirage avec bord blanc, fond pâle — Japon"}, {"id": "I_Photo1_PH", "c": "PH", "s": "Photo — tirage avec bord blanc, fond pâle", "t": "Photo — tirage avec bord blanc, fond pâle — Philippines"}, {"id": "I_Photo2_NZ", "c": "NZ", "s": "Photo — autres photos, fond kraft", "t": "Photo — autres photos, fond kraft — Nouvelle-Zélande"}, {"id": "I_Photo2_KR", "c": "KR", "s": "Photo — autres photos, fond kraft", "t": "Photo — autres photos, fond kraft — Corée"}, {"id": "I_Photo2_JP", "c": "JP", "s": "Photo — autres photos, fond kraft", "t": "Photo — autres photos, fond kraft — Japon"}, {"id": "I_Photo2_PH", "c": "PH", "s": "Photo — autres photos, fond kraft", "t": "Photo — autres photos, fond kraft — Philippines"}, {"id": "I_Photo3_NZ", "c": "NZ", "s": "Photo + petite forme du pays, fond nuit", "t": "Photo + petite forme du pays, fond nuit — Nouvelle-Zélande"}, {"id": "I_Photo3_KR", "c": "KR", "s": "Photo + petite forme du pays, fond nuit", "t": "Photo + petite forme du pays, fond nuit — Corée"}, {"id": "I_Photo3_JP", "c": "JP", "s": "Photo + petite forme du pays, fond nuit", "t": "Photo + petite forme du pays, fond nuit — Japon"}, {"id": "I_Photo3_PH", "c": "PH", "s": "Photo + petite forme du pays, fond nuit", "t": "Photo + petite forme du pays, fond nuit — Philippines"}]</script>
+<script>
+{
+const ITEMS=JSON.parse(document.getElementById('data').textContent);
+const BY=Object.fromEntries(ITEMS.map(i=>[i.id,i]));
+const C=[['NZ','Nouvelle-Zélande'],['KR','Corée'],['JP','Japon'],['PH','Philippines']];
+const CN=Object.fromEntries(C);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const HEART='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z"/></svg>';
+const STAR='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg>';
+const TABS=[['ALL','Tous les pays'],...C];
+let cur=TABS.some(c=>c[0]===location.hash.slice(1))?location.hash.slice(1):'ALL';
+let me={likes:[],fav:{}};let all={};const mode='server';
+let uid=null,myName='';try{uid=localStorage.getItem('voterId');myName=localStorage.getItem('voterName')||''}catch(e){}
+if(!uid){uid='v'+Date.now().toString(36)+Math.random().toString(36).slice(2,10);try{localStorage.setItem('voterId',uid)}catch(e){}}
+try{const s=localStorage.getItem('couvVote');if(s)me=JSON.parse(s)}catch(e){}
+const st=document.getElementById('status');
+
+function tally(){const t={};for(const v of Object.values(all)){for(const id of (v.likes||[]))(t[id]??={l:0,f:0}).l++;for(const id of Object.values(v.fav||{}))if(id)(t[id]??={l:0,f:0}).f++}return t}
+function tabs(){const t=tally();document.getElementById('tabs').innerHTML=TABS.map(([k,n])=>{const cnt=ITEMS.filter(i=>k==='ALL'||i.c===k).length;return `<button data-k="${k}" aria-current="${k===cur}">${n}<span class="n">${cnt}</span></button>`}).join('')}
+function frame(id,cls){return `<iframe class="${cls||''}" loading="lazy" src="c/${encodeURIComponent(id)}.html" title="${esc(BY[id].t)}" tabindex="-1"></iframe>`}
+function list(){
+  const t=tally();const A=cur==='ALL';const rows=ITEMS.filter(i=>A||i.c===cur);const sers=[...new Set(rows.map(i=>i.s))];const col={NZ:1,KR:2,JP:3,PH:4};
+  document.getElementById('list').innerHTML=(A?`<div class="heads">${C.map(c=>`<span>${c[1]}</span>`).join('')}</div>`:'')+sers.map(s=>`<section class="ser"><h2>${esc(s)}</h2><div class="grid${A?' g4':''}">${rows.filter(i=>i.s===s).map(i=>{const L=me.likes.includes(i.id),F=me.fav[i.c]===i.id,x=t[i.id]||{l:0,f:0};return `<article class="card${F?' fav':''}" data-id="${esc(i.id)}" style="${A?'grid-column:'+col[i.c]:''}"><button class="thumb" data-open="${esc(i.id)}" aria-label="Voir ${esc(i.t)} en grand">${frame(i.id)}</button><div class="bar"><span class="t">${esc(i.t)}</span><button class="ic like" data-like="${esc(i.id)}" aria-pressed="${L}" aria-label="J'aime">${HEART}<span class="c">${x.l||''}</span></button><button class="ic star" data-fav="${esc(i.id)}" aria-pressed="${F}" aria-label="Mon favori pour ${esc(CN[i.c])}">${STAR}<span class="c">${x.f||''}</span></button></div></article>`}).join('')}</div></section>`).join('');
+  sizeThumbs();
+}
+function rank(){
+  if(cur==='ALL'){const t=tally();document.getElementById('rankTitle').textContent='En tête dans chaque pays';
+    document.getElementById('rank').innerHTML=C.map(([k,n])=>{const r=ITEMS.filter(i=>i.c===k).map(i=>({i,...(t[i.id]||{l:0,f:0})})).filter(r=>r.l||r.f).sort((a,b)=>b.f-a.f||b.l-a.l)[0];return r?`<li><button class="mini" data-open="${esc(r.i.id)}" aria-label="Voir en grand">${frame(r.i.id,'mini-frame')}</button><span class="lbl"><b>${n}</b><br>${esc(r.i.t)}</span><span class="sc"><b>${r.f}</b> ★ · <b>${r.l}</b> ♥</span></li>`:`<li><span class="mini"></span><span class="lbl"><b>${n}</b><br><span style="color:var(--mute)">pas encore de vote</span></span><span></span></li>`}).join('');
+    document.getElementById('mine').innerHTML=C.map(([k,n])=>{const f=me.fav[k];return `<p style="margin:0 0 6px">${n} : ${f&&BY[f]?`<b>${esc(BY[f].t)}</b>`:'<span style="color:var(--mute)">pas de favori</span>'}</p>`}).join('')+(mode==='local'?`<button id="copy" style="margin-top:8px;border:1px solid var(--line);background:var(--chip);border-radius:999px;padding:10px 16px;min-height:44px;font-weight:600">Copier mes choix</button>`:'');return}
+  const t=tally();const rows=ITEMS.filter(i=>i.c===cur).map(i=>({i,...(t[i.id]||{l:0,f:0})})).filter(r=>r.l||r.f).sort((a,b)=>b.f-a.f||b.l-a.l).slice(0,5);
+  const n=Object.keys(all).length;
+  document.getElementById('rankTitle').textContent=`Le classement — ${CN[cur]}`;
+  document.getElementById('rank').innerHTML=rows.length?rows.map(r=>`<li><button class="mini" data-open="${esc(r.i.id)}" aria-label="Voir en grand">${frame(r.i.id,'mini-frame')}</button><span class="lbl">${esc(r.i.t)}<br><span style="color:var(--mute)">${esc(r.i.s)}</span></span><span class="sc"><b>${r.f}</b> ★ · <b>${r.l}</b> ♥</span></li>`).join(''):`<p class="empty">Pas encore de vote pour ${esc(CN[cur])}${n?'':' : sois le premier !'}</p>`;
+  const f=me.fav[cur];const nl=me.likes.filter(id=>BY[id]&&BY[id].c===cur).length;
+  document.getElementById('mine').innerHTML=`<p style="margin:0 0 6px">${nl} couverture${nl>1?'s':''} aimée${nl>1?'s':''} pour ${esc(CN[cur])}.</p><p style="margin:0">Favori : ${f&&BY[f]?`<b>${esc(BY[f].t)}</b>`:'<span style="color:var(--mute)">pas encore choisi</span>'}</p>`+(mode==='local'?`<p style="margin:12px 0 0;font-size:14px;color:var(--mute)">Tes votes restent dans ce navigateur : envoie-les à Bertrand avec ce bouton.</p><button id="copy" style="margin-top:8px;border:1px solid var(--line);background:var(--chip);border-radius:999px;padding:10px 16px;min-height:44px;font-weight:600">Copier mes choix</button>`:'');
+}
+function owner(){
+  const ul=document.getElementById('who');ul.innerHTML='';const ids=Object.keys(all);
+  if(!ids.length){const li=document.createElement('li');li.textContent='Personne n\'a encore voté.';ul.append(li);return}
+  for(const id of ids){const v=all[id];const li=document.createElement('li');const a=document.createElement('span');a.textContent=v.name||'Anonyme';const b=document.createElement('span');
+    if(cur==='ALL'){b.textContent=C.map(([k])=>{const f=v.fav&&v.fav[k];return f&&BY[f]?'★ '+BY[f].t:''}).filter(Boolean).join(' · ')||'pas de favori'}else{const f=v.fav&&v.fav[cur];b.textContent=(f&&BY[f]?'★ '+BY[f].t:'pas de favori')+' · '+(v.likes||[]).filter(x=>BY[x]&&BY[x].c===cur).length+' ♥'}
+    li.append(a,b);ul.append(li)}
+}
+function render(){tabs();list();rank();owner()}
+function sizeThumbs(){const th=document.querySelector('.thumb');if(th)document.documentElement.style.setProperty('--s',(th.clientWidth/1123).toFixed(4))}
+const ro=new ResizeObserver(sizeThumbs);ro.observe(document.getElementById('list'));
+
+let saving=Promise.resolve(),pending=null;
+function push(){const body=JSON.stringify({id:uid,name:myName,likes:me.likes,fav:me.fav});
+  saving=saving.then(()=>fetch('api/vote',{method:'POST',headers:{'Content-Type':'application/json'},body}).then(r=>{if(!r.ok)throw 0;st.textContent='Vote enregistré.'})).catch(()=>{st.textContent='Ton vote n\'a pas pu être enregistré. Réessaie dans un instant.'})}
+function save(){
+  try{localStorage.setItem('couvVote',JSON.stringify(me))}catch(e){}
+  all[uid]={name:myName,likes:me.likes,fav:me.fav};render();
+  clearTimeout(pending);pending=setTimeout(push,400);
+}
+function like(id){const i=me.likes.indexOf(id);if(i>=0)me.likes.splice(i,1);else me.likes.push(id);save()}
+function fav(id){const c=BY[id].c;me.fav={...me.fav,[c]:me.fav[c]===id?null:id};if(me.fav[c]&&!me.likes.includes(id))me.likes.push(id);save()}
+
+const lb=document.getElementById('lb'),lbf=document.getElementById('lbf');let lbid=null;
+function fitLb(){const s=Math.min(window.innerWidth*0.94/1123,(window.innerHeight*0.94-64)/794,1);lbf.style.transform=`scale(${s})`;const w=document.getElementById('lbw');w.style.width=1123*s+'px';w.style.height=794*s+'px'}
+function lbBtns(){document.getElementById('lbl').textContent=(me.likes.includes(lbid)?'♥ J\'aime':'♡ J\'aime');document.getElementById('lbs').textContent=(me.fav[BY[lbid].c]===lbid?'★ Mon favori':'☆ Mon favori')}
+function open(id){lbid=id;lbf.src='c/'+encodeURIComponent(id)+'.html';fitLb();lbBtns();try{lb.showModal()}catch(e){lb.setAttribute('open','')}}
+window.addEventListener('resize',fitLb);
+document.getElementById('lbx').onclick=()=>lb.close();
+lb.addEventListener('click',e=>{if(e.target===lb)lb.close()});
+document.getElementById('lbl').onclick=()=>{like(lbid);lbBtns()};
+document.getElementById('lbs').onclick=()=>{fav(lbid);lbBtns()};
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.k){cur=b.dataset.k;history.replaceState(null,'','#'+cur);render();window.scrollTo({top:0})}
+  else if(b.dataset.like)like(b.dataset.like);
+  else if(b.dataset.fav)fav(b.dataset.fav);
+  else if(b.dataset.open)open(b.dataset.open);
+  else if(b.id==='copy'){const txt=C.map(([k,n])=>`${n} — favori : ${me.fav[k]&&BY[me.fav[k]]?BY[me.fav[k]].t:'—'} ; j'aime : ${me.likes.filter(x=>BY[x]&&BY[x].c===k).map(x=>BY[x].t).join(', ')||'—'}`).join('\n');navigator.clipboard.writeText(txt).then(()=>{b.textContent='Copié !'},()=>{b.textContent='Copie impossible'})}
+});
+window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if((CN[h]||h==='ALL')&&h!==cur){cur=h;render()}});
+
+const nm=document.getElementById('nm');nm.value=myName;
+nm.addEventListener('input',()=>{myName=nm.value.trim().slice(0,40);try{localStorage.setItem('voterName',myName)}catch(e){}if(me.likes.length||Object.values(me.fav).some(Boolean))save()});
+all[uid]={name:myName,likes:me.likes,fav:me.fav};render();
+let first=true;
+async function load(){
+  try{const r=await fetch('api/votes',{cache:'no-store'});if(!r.ok)throw 0;const data=await r.json();const next={};
+    for(const [id,v] of Object.entries(data||{})){if(!v||typeof v!=='object')continue;next[id]={name:String(v.name||''),likes:Array.isArray(v.likes)?v.likes.filter(x=>BY[x]):[],fav:(v.fav&&typeof v.fav==='object')?v.fav:{}}}
+    if(first&&next[uid]&&!me.likes.length&&!Object.values(me.fav).some(Boolean)){me={likes:next[uid].likes,fav:next[uid].fav}}
+    if(first&&!next[uid]&&(me.likes.length||Object.values(me.fav).some(Boolean)))push();
+    first=false;next[uid]={name:myName,likes:me.likes,fav:me.fav};all=next;
+    const n=Object.values(all).filter(v=>v.likes.length||Object.values(v.fav).some(Boolean)).length;
+    st.textContent=n+(n>1?' personnes ont voté.':(n===1?' personne a voté.':' vote pour l\'instant.'));render();
+  }catch(e){st.textContent='Impossible de joindre le serveur de votes.'}
+}
+load();setInterval(load,15000);
+
+}
+</script>
+</body>
+</html>

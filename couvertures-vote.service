@@ -1,0 +1,12 @@
+[Unit]
+Description=Site de vote des couvertures
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/couvertures-vote
+ExecStart=/usr/bin/python3 /opt/couvertures-vote/server.py
+Environment=PORT=80
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

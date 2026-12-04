@@ -1,0 +1,39 @@
+SITE DE VOTE DES COUVERTURES — installation sur un VPS
+=====================================================
+
+Contenu :
+  server.py                  petit serveur Python (aucune dépendance)
+  public/                    le site (index.html + 147 couvertures + 8 photos)
+  couvertures-vote.service   service systemd pour le lancer au démarrage
+  votes.json                 créé automatiquement au premier vote
+
+Prérequis : un VPS Linux avec Python 3.8 ou plus (déjà présent sur Debian/Ubuntu).
+
+1) Envoyer le zip sur le VPS (depuis ton PC) :
+     scp couvertures-vote.zip root@IP_DU_VPS:/opt/
+
+2) Sur le VPS :
+     cd /opt && apt install -y unzip && unzip couvertures-vote.zip
+     cd couvertures-vote && python3 server.py
+   -> test sur http://IP_DU_VPS:8080  (Ctrl+C pour arrêter)
+
+3) Le lancer en permanence, sur le port 80 :
+     cp /opt/couvertures-vote/couvertures-vote.service /etc/systemd/system/
+     systemctl daemon-reload
+     systemctl enable --now couvertures-vote
+   -> le site est sur http://IP_DU_VPS
+
+4) Si un pare-feu est actif :
+     ufw allow 80/tcp
+
+Utile :
+  systemctl status couvertures-vote     état du service
+  systemctl restart couvertures-vote    redémarrer après une modification
+  cat /opt/couvertures-vote/votes.json  voir les votes bruts
+  rm  /opt/couvertures-vote/votes.json  remettre les votes à zéro (puis restart)
+
+Si le port 80 est déjà pris (nginx, apache…) : dans le fichier .service,
+remplacer PORT=80 par PORT=8080, puis ouvrir http://IP_DU_VPS:8080.
+
+Sans connexion, il n'y a pas de compte : chacun tape son prénom.
+Quelqu'un qui connaît l'adresse peut voter ; toute personne qui a le lien voit les votes.
